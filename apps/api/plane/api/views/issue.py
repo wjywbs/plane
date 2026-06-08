@@ -96,6 +96,7 @@ from plane.utils.issue_delete import detach_sub_issues_not_created_by
 from plane.utils.serializers import writable_data
 from plane.utils.issue_relation_mapper import get_actual_relation
 from plane.bgtasks.webhook_task import model_activity
+from plane.utils.filters import CustomPropertyFilterBackend, IssueFilterSet
 from plane.app.permissions import ROLE
 from plane.utils.openapi import (
     work_item_docs,
@@ -320,6 +321,8 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
     permission_classes = [ProjectEntityPermission]
     serializer_class = IssueSerializer
     use_read_replica = True
+    filter_backends = (CustomPropertyFilterBackend,)
+    filterset_class = IssueFilterSet
 
     def get_queryset(self):
         return (
@@ -442,8 +445,11 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
                 .values("count")
             )
         )
+        issue_queryset = self.filter_queryset(issue_queryset)
 
-        total_issue_queryset = Issue.issue_objects.filter(project_id=project_id, workspace__slug=slug)
+        total_issue_queryset = self.filter_queryset(
+            Issue.issue_objects.filter(project_id=project_id, workspace__slug=slug)
+        )
 
         if restricted_guest:
             issue_queryset = issue_queryset.filter(created_by=request.user)
